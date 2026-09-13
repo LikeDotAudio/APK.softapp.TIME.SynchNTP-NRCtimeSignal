@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time Signal — APK.audio</title>
+
+<!--
+    The time signal, generated.
+
+    ------------------------------------------------------------- the signal
+
+    The NRC time signal is the one everybody in this country can hum. Its shape:
+
+      · A 300 ms burst of 800 Hz tone at the start of every second.
+      · The bursts stop ten seconds before the mark, and those ten seconds are
+        SILENT. From May 2011 the silence was cut to six, so both are offered
+        and the announcement follows whichever is chosen.
+      · At the exact minute, a LONG DASH: one full second of 800 Hz tone.
+
+    800 Hz for both the pips and the dash — the same tone at two lengths, which
+    is the whole of the original design and the reason it survives a bad
+    speaker. You are not being asked to hear a pitch, you are being asked to
+    hear an edge.
+
+    There is NO omitted pip. The half-minute gap belongs to CHU and to WWV,
+    which are shortwave time stations with a different job; putting one in here
+    would be a signal that sounds nearly right, which is the worst kind.
+
+    "The beginning of the long dash, following ten seconds of silence, indicates
+    exactly ten o'clock." The words are about the BEGINNING of the dash, and
+    that is the whole engineering problem: the mark is an edge, not a tone. A
+    dash that starts 40 ms late is 40 ms wrong no matter how perfectly the rest
+    of it is shaped.
+
+    -------------------------------------------------------- what makes it hard
+
+    setTimeout cannot place an edge. It is a request, honoured whenever the main
+    thread next gets around to it, and under any load at all it is tens of
+    milliseconds late — which is the entire error budget of a time signal spent
+    on scheduling jitter.
+
+    So nothing here is played by a timer. Every burst is scheduled ON THE AUDIO
+    CLOCK, by start(when) against AudioContext.currentTime, minutes ahead of
+    being heard. The audio clock runs in the audio thread and is sample-accurate;
+    a timer's only job in this page is to wake up occasionally and schedule the
+    NEXT stretch, and it can be as late as it likes doing that without moving a
+    single edge. This is the standard "a tale of two clocks" lookahead
+    scheduler, and it is the only correct way to do this in a browser.
+
+    The mapping from wall time to audio time is made once per scheduling pass:
+
+        audioTime = currentTime + (targetWallMs - officialNowMs) / 1000
+
+    where officialNowMs is this browser's clock plus the offset measured against
+    the host — the same NTP-style exchange the Official Time page makes. That is
+    what makes the dash land on NRC's second rather than on this laptop's.
+
+    Served from APK:OS/server.py, or the mark is unverified: /api/time is where
+    that offset comes from, and it is the only thing standing between this and a
+    tone generator. Opened from disk or published to apk.audio — no Python
+    either place — the exchange fails, officialNowMs collapses to this browser's
+    clock, and every edge above is still placed perfectly against the wrong
+    second.
+
+    ------------------------------------------------------------ the mark, out
+
+    This is the only thing on the bench that knows the exact wall instant of the
+    next mark, minutes ahead, on a sample-accurate clock, and for most of its
+    life it kept that entirely to itself. It now publishes it: one RETAINED
+    message on APK.audio/Time/Mark per scheduling pass, carrying the instant, the
+    offset it was computed with, and whether that offset was measured at all.
+
+    Published FROM THE SCHEDULER, at the moment the wall-to-audio mapping is
+    made -- not from a UI callback. The mapping is the single point of truth per
+    pass, and a second reading of the clock to fill in a message would be a
+    second, slightly different answer to the same question.
+
+    Retained, because the useful question is "when is the next mark" asked by
+    something that has just connected, and a message that only exists at the
+    instant it is sent answers that question for nobody.
+
+    The broker is SEEDED at the page's own host -- see APK:OS/DataBus/config,
+    which argues this at length: the page it was served from is the one place a
+    broker could be that requires no opinion about where the broker is. There is
+    no discovery here and no remembering; this page publishes or it does not,
+    and the table below says which. No broker is not an error state. Opened from
+    disk or published to apk.audio there is nothing to publish to, and the
+    signal is exactly as good as it was.
+
+    ----------------------------------------------------------------- the tone
+
+    800 Hz, 300 ms, with 5 ms raised-cosine edges. The ramps are not decoration:
+    a tone switched on at a zero-crossing-agnostic instant produces a click
+    whose energy is spread across the spectrum, and on a bench that click is
+    both audible and, worse, the loudest transient in the burst — so a listener
+    keying off the sound would key off the click rather than the tone. 5 ms is
+    short enough that the edge is still where the edge is, and long enough that
+    there is no click.
+-->
+
+<style>
+    :root {
+        --bg: #0e0f10;
+        --panel: #17181a;
+        --line: #2a2c2f;
+        --ink: #e8e8e8;
+        --ink-soft: #8b8f94;
+        --accent: rgb(244, 144, 44);
+        --live: #2fbf5f;
+        --flag: #d3222a;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Lato", "Helvetica Neue", Helvetica, Arial, sans-serif;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+    }
+
+    .band { border-top: 4px solid var(--flag); }
+
+    header.masthead {
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 18px 24px 8px;
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+    .wordmark { font-size: 15px; font-weight: 700; }
+    .wordmark em { font-style: normal; color: var(--accent); }
+    .masthead .sub { font-size: 13px; color: var(--ink-soft); }
+
+    main { max-width: 1000px; margin: 0 auto; padding: 0 24px 48px; }
+
+    h1 {
+        font-size: 26px;
+        font-weight: 700;
+        margin: 14px 0 4px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--line);
+    }
+    h2 {
+        font-size: 12px;
+        font-weight: 700;
+        margin: 26px 0 8px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--ink-soft);
+    }
+    p { margin: 8px 0; }
+    .lede { font-size: 14px; color: var(--ink-soft); max-width: 66ch; }
+
+    /* ------------------------------------------------------------ the clock */
+
+    .stage {
+        margin: 20px 0 0;
+        padding: 20px 24px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+    }
+
+    .now {
+        font-size: clamp(36px, 9vw, 66px);
+        font-weight: 300;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+        font-feature-settings: "tnum" 1;
+    }
+    .now .frac { font-size: 0.4em; color: var(--ink-soft); }
+    .now-sub { margin-top: 6px; font-size: 13px; color: var(--ink-soft); }
+
+    /* ------------------------------------------------------- the minute map
+
+       Sixty cells, one per second, laid out as the minute actually sounds. It
+       is here because the pattern IS the specification — the missing 29 and the
+       ten dark seconds at the end are the two things somebody has to see to
+       believe the generator is right, and a paragraph describing them is not
+       the same as watching them go past. */
+    .minute {
+        display: grid;
+        grid-template-columns: repeat(30, 1fr);
+        gap: 3px;
+        margin-top: 18px;
+    }
+    .sec {
+        position: relative;
+        height: 26px;
+        border-radius: 2px;
+        background: #232529;
+        border: 1px solid transparent;
+        font-size: 8px;
+        color: #61656a;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-variant-numeric: tabular-nums;
+    }
+    .sec.pip { background: #33454f; color: #a7bcc9; }
+    .sec.silent { background: #191a1c; color: #45484c; }
+    .sec.dash { background: #4a3817; color: var(--accent); font-weight: 700; }
+    .sec.is-now { border-color: var(--accent); color: var(--ink); }
+    .sec.is-firing { background: var(--accent); color: #1a1206; font-weight: 700; }
+
+    .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; font-size: 11px; color: var(--ink-soft); }
+    .legend span::before {
+        content: '';
+        display: inline-block;
+        width: 9px; height: 9px;
+        border-radius: 2px;
+        margin-right: 6px;
+        vertical-align: -1px;
+    }
+    .legend .l-pip::before { background: #2c3a44; }
+    .legend .l-sil::before { background: #191a1c; border: 1px solid #2a2c2f; }
+    .legend .l-dash::before { background: #3d2f14; }
+
+    /* ------------------------------------------------------------ controls */
+
+    .controls {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        align-items: center;
+        margin-top: 20px;
+    }
+    button {
+        font: inherit;
+        font-size: 14px;
+        padding: 9px 16px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: #1e2023;
+        color: var(--ink);
+        cursor: pointer;
+    }
+    button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    button:disabled { opacity: 0.45; cursor: default; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #1a1206; font-weight: 700; }
+    button.primary:hover { color: #1a1206; filter: brightness(1.08); }
+    button.armed { background: #14301d; border-color: var(--live); color: var(--live); }
+
+    .knob { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-soft); }
+    input[type="range"] { width: 130px; accent-color: var(--accent); }
+
+    .status {
+        margin-top: 16px;
+        padding: 12px 14px;
+        border: 1px solid var(--line);
+        border-left: 3px solid var(--line);
+        border-radius: 3px;
+        background: #131416;
+        font-size: 14px;
+    }
+    .status.is-live { border-left-color: var(--live); }
+    .status.is-armed { border-left-color: var(--accent); }
+    .status .why { display: block; margin-top: 3px; font-size: 12px; color: var(--ink-soft); }
+    .status strong { font-variant-numeric: tabular-nums; }
+
+    table.facts { border-collapse: collapse; width: 100%; margin-top: 4px; font-size: 13px; }
+    table.facts th, table.facts td {
+        text-align: left;
+        padding: 7px 10px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+    }
+    table.facts th { width: 34%; font-weight: 600; color: var(--ink-soft); }
+    table.facts td { font-variant-numeric: tabular-nums; }
+
+    footer {
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 18px 24px 40px;
+        border-top: 1px solid var(--line);
+        font-size: 12px;
+        color: var(--ink-soft);
+    }
+    footer a { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<div class="band"></div>
+
+<header class="masthead">
+    <span class="wordmark"><em>APK</em>.audio</span>
+    <span class="sub">Time &amp; Frequency · the signal, generated on this bench</span>
+</header>
+
+<main>
+    <h1>📡 Time signal</h1>
+    <p class="lede">
+        The official time signal of Canada, generated here rather than received:
+        a 300&nbsp;ms burst of 800&nbsp;Hz at each second, the bursts stopping
+        for the silence before the mark, and then the long dash — one full
+        second, whose <em>first instant</em> is the hour. Every edge is placed
+        on the audio clock and disciplined to this host, which is disciplined to
+        NRC. This is a bench reference, not a broadcast of NRC's own signal.
+    </p>
+
+    <div class="stage">
+        <div class="now" id="now">--:--:--</div>
+        <div class="now-sub" id="nowSub">—</div>
+
+        <div class="minute" id="minute"></div>
+        <div class="legend">
+            <span class="l-pip">pip · 300 ms of 800 Hz</span>
+            <span class="l-sil" id="legendSilence">the silence before the mark</span>
+            <span class="l-dash">the long dash · one full second, on the minute</span>
+        </div>
+
+        <div class="controls">
+            <button type="button" class="primary" id="play">▶ Play the minute now</button>
+            <button type="button" id="armHour" aria-pressed="false">⏰ Arm for the hour</button>
+            <button type="button" id="armMinute" aria-pressed="false">Arm every minute</button>
+            <button type="button" id="stop" disabled>■ Stop</button>
+            <span class="knob">
+                <label for="silence">Silence</label>
+                <select id="silence"></select>
+            </span>
+            <span class="knob">
+                <label for="level">Level</label>
+                <input type="range" id="level" min="0" max="100" value="55"
+                       aria-label="Output level" aria-valuetext="−12 dBFS">
+                <span id="levelRead">−12 dBFS</span>
+            </span>
+        </div>
+
+        <!-- The countdown and the arming state are the whole mode display, and
+             both are written by textContent into a box nothing tells a reader
+             to re-read. `polite` rather than `assertive`: this updates every
+             250 ms while armed, and an assertive region would talk over
+             everything else on the page. -->
+        <div class="status" id="status" role="status" aria-live="polite" aria-atomic="true">
+            <strong id="statusLine">Idle.</strong>
+            <span class="why" id="statusWhy">Nothing is scheduled. Playing needs a click first — a browser will not let a page that has not been touched make a sound.</span>
+        </div>
+    </div>
+
+    <h2>📏 The reference</h2>
+    <table class="facts">
+        <tr><th>Time source</th><td id="factSource">—</td></tr>
+        <tr><th>Host discipline</th><td id="factSync">—</td></tr>
+        <tr><th>Offset applied</th><td id="factOffset">—</td></tr>
+        <tr><th>Round-trip delay</th><td id="factDelay">—</td></tr>
+        <tr><th>Output latency</th><td id="factLatency">—</td></tr>
+        <tr><th>Edge placement</th><td id="factPlacement">—</td></tr>
+        <tr><th>The mark, published</th><td id="factBus">—</td></tr>
+    </table>
+
+    <h2>❓ Why the dash and not the pips</h2>
+    <p class="lede">
+        The announcement is about the <em>beginning</em> of the long dash. The
+        mark is an edge, not a tone — a dash that starts forty milliseconds late
+        is forty milliseconds wrong however cleanly the rest of it is shaped. So
+        nothing on this page is played by a timer. Every burst is handed to the
+        audio clock ahead of time with the exact instant it is to start, and the
+        timers only ever wake up to schedule the next stretch; they can be as
+        late as they like doing that without moving a single edge.
+    </p>
+    <p class="lede">
+        What that leaves is the output latency named in the table above — the
+        buffer between the audio clock and the air. It is reported rather than
+        corrected, because correcting for it would put the tone early at the
+        speaker and late at anything recording the stream, and there is no
+        single answer that is right for both.
+    </p>
+</main>
+
+<footer>
+    Official time for Canada is maintained by the National Research Council —
+    <a href="https://nrc.canada.ca/en/web-clock/" rel="noopener">nrc.canada.ca/en/web-clock</a>.
+    This page generates a signal of the same form for bench use. It is not a
+    retransmission of NRC's signal and carries none of its authority.
+</footer>
+
+<script type="module" src="./dist/app.js"></script>
+
+</body>
+</html>
