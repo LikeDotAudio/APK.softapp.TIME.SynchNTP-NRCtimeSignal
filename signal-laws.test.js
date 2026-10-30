@@ -23,7 +23,7 @@
    Nothing here restates the arithmetic — `secondKind`, `schedulePass` and
    `scheduleBurst` are the shipped functions.
 
-       node "APK:Softapps/TIME/NRC Time Signal/signal-laws.test.js"
+       node PODS/POD.THIN/Softapps/TIME/TIME.SynchNTP-NRCtimeSignal/signal-laws.test.js
 */
 'use strict';
 

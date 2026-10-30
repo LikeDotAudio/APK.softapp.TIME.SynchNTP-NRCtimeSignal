@@ -14,7 +14,7 @@
   ],
   "stage": "01",
   "role": "execution",
-  "description": "The official time signal, generated on this bench: pips at each second, none at the 29th, ten seconds of silence, and the long dash on the hour. Every edge placed on the audio clock.",
+  "description": "The official NRC time signal, generated on this bench: an 800 Hz pip at each second, ten (or six) seconds of silence before the mark, and the long dash on the minute. Every edge placed on the audio clock.",
   "feeds": [
     "APK:OS/Clock"
   ]
