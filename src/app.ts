@@ -122,7 +122,8 @@ function renderStatus() {
     why.textContent = 'The minute before each hour sounds in full: pips to second 49, ten seconds of silence, then the long dash on the hour.';
 }
 
-function renderFacts() {
+/* Exported so signal-laws.test.js can hold the page to what it claims. */
+export function renderFacts() {
     const factSource = document.getElementById('factSource');
     if (factSource) {
         factSource.textContent = ref.source

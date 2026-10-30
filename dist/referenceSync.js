@@ -1,20 +1,14 @@
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.ref = void 0;
-exports.officialNow = officialNow;
-exports.exchange = exchange;
-exports.synchronise = synchronise;
-exports.ref = {
+export const ref = {
     offsetMs: null,
     delayMs: null,
     sync: null,
     source: null,
     at: null
 };
-function officialNow() {
-    return Date.now() + (exports.ref.offsetMs || 0);
+export function officialNow() {
+    return Date.now() + (ref.offsetMs || 0);
 }
-async function exchange() {
+export async function exchange() {
     const t1 = Date.now();
     let answer;
     try {
@@ -35,7 +29,7 @@ async function exchange() {
         at: t4
     };
 }
-async function synchronise(samples = 5, onUpdate) {
+export async function synchronise(samples = 5, onUpdate) {
     const got = [];
     for (let i = 0; i < samples; i++) {
         const sample = await exchange();
@@ -50,11 +44,11 @@ async function synchronise(samples = 5, onUpdate) {
         return;
     }
     const best = got.reduce((a, b) => (b.delay < a.delay ? b : a));
-    exports.ref.offsetMs = best.offset;
-    exports.ref.delayMs = best.delay;
-    exports.ref.sync = best.sync;
-    exports.ref.source = best.sync && best.sync.source;
-    exports.ref.at = best.at;
+    ref.offsetMs = best.offset;
+    ref.delayMs = best.delay;
+    ref.sync = best.sync;
+    ref.source = best.sync && best.sync.source;
+    ref.at = best.at;
     if (onUpdate)
         onUpdate();
 }

@@ -22,13 +22,14 @@ A standalone Git repository, mounted as a submodule at `PODS/POD.THIN/Softapps/T
 | `src/referenceSync.ts` | NTP-style offset against `GET /api/time` (`received_ms` / `replied_ms`); best of 5 samples by delay, re-synced (3 samples) every 60 s |
 | `src/mqttBus.ts` | Publishes the next mark, retained, on `APK.audio/Time/Mark`; broker seeded at `ws://<page host>:9001`, mqtt.js loaded from `/engine/vendor/mqtt.min.js` |
 | `src/app.ts` | UI wiring: Play the minute now, Arm for the hour, Arm every minute, Stop, silence choice, level |
-| `dist/*.js` | The compiled output the page loads — committed; matches `src/` as of this commit |
-| `signal-laws.test.js` | Node test that runs the page's script against a stub `AudioContext` |
+| `dist/*.js` | The compiled ES modules the page loads (`<script type="module">`) — committed; rebuild after any `src/` edit |
+| `signal-laws.test.js` | Node test that imports the `dist/` modules the page loads, against a stub `AudioContext` |
+| `package.json` | `"type": "module"`, and the `build` / `test` scripts; no dependencies |
 
 ### What it serves and publishes
 * **Requires** `GET /api/time` from the host (served by `PODS/POD.THIN/WEB.OsApi/SRC/server.py`). Without it — opened from disk or from apk.audio — the offset is unmeasured and edges are placed against the browser's own clock.
 * **Publishes** `APK.audio/Time/Mark`, retained, once per new mark:
-  `{ nextMarkEpochMs, offsetMs, delayMs, silenceSeconds, computedAt, measured, source }`. Cleared (empty retained payload) on stop. No broker is not an error: the signal plays the same.
+  `{ nextMarkEpochMs, offsetMs, delayMs, silenceSeconds, computedAt, measured, source }`, with `source` = `APK:Softapps/TIME/TIME.SynchNTP-NRCtimeSignal` (`MARK_SOURCE`). Cleared (empty retained payload) on stop. No broker is not an error: the signal plays the same.
 
 ---
 
@@ -37,16 +38,16 @@ A standalone Git repository, mounted as a submodule at `PODS/POD.THIN/Softapps/T
 * **Remote Repository**: https://github.com/LikeDotAudio/APK.softapp.TIME.SynchNTP-NRCtimeSignal.git
 
 ### Build
-There is no `package.json`. Compile `src/` to `dist/` with any TypeScript compiler, e.g. one already in the monorepo:
+`npm run build` runs `tsc -p tsconfig.json` (ES2022 modules into `dist/`). There are no dependencies to install; use any TypeScript compiler, e.g. the one already in the monorepo:
 ```bash
 ../../EDITORS/EDITORS.CAD.Like.audio/node_modules/.bin/tsc -p tsconfig.json
 ```
 
 ### Test
 ```bash
-node signal-laws.test.js
+npm test        # node signal-laws.test.js
 ```
-> ⚠️ This test currently fails (`✗ no <script> block in index.html`): it looks for an inline `<script>` in `index.html`, but the script moved to `src/` → `dist/` as ES modules, so it never reaches its assertions.
+It fails if `dist/` is not ES modules (the browser could not load it either).
 
 ---
 
@@ -60,6 +61,9 @@ node signal-laws.test.js
 * **The broker is where the page came from.** No discovery and no remembered address: `ws://<page host>:9001`, and no broker is not an error state (`brokerSeedUrl` in `src/mqttBus.ts`).
 
 ---
+
+## 📚 Wiki
+The depth lives in the wiki: [Documentation/README.md](Documentation/README.md) — principles, architecture, delivery.
 
 ## 🛣 Plans
 Plans live only in the monorepo roadmap: `Documentation/🛣Roadmap/roadmap.htm`.

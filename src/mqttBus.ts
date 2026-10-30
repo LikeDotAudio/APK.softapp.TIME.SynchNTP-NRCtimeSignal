@@ -5,6 +5,8 @@ import { getSilenceSeconds } from './signalConfig.js';
 export const MARK_TOPIC = 'APK.audio/Time/Mark';
 export const MQTT_LIB = '/engine/vendor/mqtt.min.js';
 export const BUS_WS_PORT = 9001;
+/* Who published the mark: this softapp's served path, the folder it lives in. */
+export const MARK_SOURCE = 'APK:Softapps/TIME/TIME.SynchNTP-NRCtimeSignal';
 
 export const bus: BusInfo = {
     state: 'not tried',
@@ -88,7 +90,7 @@ export function publishMark(nextMarkEpochMs: number | null, computedAtMs: number
         silenceSeconds: getSilenceSeconds(),
         computedAt: computedAtMs,
         measured: ref.offsetMs !== null,
-        source: 'APK:Softapps/TIME/NRC Time Signal'
+        source: MARK_SOURCE
     }), { retain: true, qos: 0 }, (err: any) => {
         if (err) {
             bus.state = 'unavailable';

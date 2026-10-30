@@ -1,0 +1,10 @@
+{
+  "name": "apk-softapp-time-signal",
+  "private": true,
+  "type": "module",
+  "description": "NRC time signal softapp. No runtime dependencies; dist/ is committed and served as is.",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node signal-laws.test.js"
+  }
+}

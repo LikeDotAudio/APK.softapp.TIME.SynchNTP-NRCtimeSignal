@@ -1,37 +1,30 @@
 // Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
 // MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
-/* The two laws of this page's header that a grep cannot hold.
+/* The laws of this page's header, held against the code the page loads.
 
-   `check_time_collection.py` already holds the two static ones — no timer
-   reaches a `start(` call, and the wall→audio mapping still runs off
-   `AudioContext.currentTime`. Both are answerable by reading the source. These
-   two are not:
+   The page is `index.html` + `dist/*.js` (ES modules compiled from `src/`). This
+   imports those same modules — not a copy of their arithmetic — against a stub
+   `AudioContext` that records every edge instead of playing it, and asserts
+   over what came out. If `dist/` is not ES modules the import fails here, as it
+   would in the browser (`<script type="module" src="./dist/app.js">`).
 
-     THERE IS NO OMITTED PIP. The half-minute gap belongs to CHU and to WWV, and
-     putting one here would produce a signal that sounds nearly right, which the
-     header calls the worst kind. Asserting that means asserting the SCHEDULE
-     — the array of bursts a real pass generates — and not that the string
-     `29` is absent from the file, which it would be either way.
+     NO TIMER PLACES AN EDGE. Every burst is `start(when)` on the audio clock;
+     timers only call `schedulePass`. Read off the source.
 
-     THE RAMP IS 5 ms AT BOTH ENDS. The header argues it: a tone switched on
-     abruptly produces a click that is the loudest transient in the burst, so a
-     listener keys off the click rather than the tone. A number in a constant
-     is not the number the envelope uses; the envelope is what is asserted.
+     THERE IS NO OMITTED PIP. The half-minute gap belongs to CHU and to WWV.
+     Asserted over the schedule a real pass generates, not over a string.
 
-   So the page's own script is run, against a stub `AudioContext` that records
-   every edge instead of playing it, and the assertions are over what came out.
-   Nothing here restates the arithmetic — `secondKind`, `schedulePass` and
-   `scheduleBurst` are the shipped functions.
+     THE RAMP IS 5 ms AT BOTH ENDS. Read off the envelope the page built.
 
-       node PODS/POD.THIN/Softapps/TIME/TIME.SynchNTP-NRCtimeSignal/signal-laws.test.js
+     AN UNMEASURED MARK SAYS SO, and names who published it.
+
+       npm test      (or: node signal-laws.test.js)
 */
-'use strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const fs = require('fs');
-const path = require('path');
-const vm = require('vm');
-
-const PAGE = path.join(__dirname, 'index.html');
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 let failed = 0;
 const ok = (name, condition, detail) => {
@@ -40,50 +33,33 @@ const ok = (name, condition, detail) => {
     console.log(`  ✗ ${name}${detail ? `\n      ${detail}` : ''}`);
 };
 
-/* ------------------------------------------------------- the stub context
-
-   Everything the page touches on the way to being loaded, and nothing more. An
-   element answers to whatever is asked of it: the page is a single file with a
-   known DOM, so a stub that pretended to know which ids exist would be a second
-   copy of the markup to keep in step. */
+/* ------------------------------------------------------- the stub browser */
 function element() {
-    const node = {
-        value: '0', textContent: '', hidden: false, disabled: false, checked: false,
-        style: {}, dataset: {},
+    return {
+        value: '0', textContent: '', innerHTML: '', className: '', title: '',
+        hidden: false, disabled: false, style: {}, dataset: {},
         classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
         attributes: {},
         setAttribute(k, v) { this.attributes[k] = v; },
         getAttribute(k) { return this.attributes[k]; },
-        removeAttribute(k) { delete this.attributes[k]; },
-        appendChild(child) { this.children.push(child); return child; },
-        append() {}, remove() {}, addEventListener() {}, removeEventListener() {},
-        querySelector: () => element(), querySelectorAll: () => [],
-        children: [],
+        appendChild(child) { return child; },
+        addEventListener() {}, removeEventListener() {},
     };
-    return node;
 }
 
-/* Every edge the page places, in the order it placed it. This is the record the
-   assertions are made against — a burst is what the audio graph was told, not
-   what the scheduler meant. */
+/* Every burst the page builds: its oscillator and the gain that shapes it. */
 const placed = [];
 
 function stubContext() {
     const ctx = {
-        currentTime: 0,
-        sampleRate: 48000,
-        state: 'running',
-        destination: {},
-        resume: () => Promise.resolve(),
+        currentTime: 0, sampleRate: 48000, state: 'running', destination: {},
+        baseLatency: 0, resume: () => Promise.resolve(),
         createOscillator() {
             const osc = {
-                type: '', frequency: { value: 0 },
-                connect() {}, disconnect() {}, onended: null,
-                start(when) { osc._start = when; },
-                stop(when) { osc._stop = when; },
+                type: '', frequency: { value: 0 }, connect() {}, disconnect() {}, onended: null,
+                start(when) { osc._start = when; }, stop(when) { osc._stop = when; },
             };
-            osc._shape = null;
-            ctx._pending = osc;
+            placed.push({ osc, shape: null });
             return osc;
         },
         createGain() {
@@ -92,94 +68,66 @@ function stubContext() {
                 value: 0,
                 setValueAtTime(v, t) { events.push({ op: 'set', v, t }); },
                 linearRampToValueAtTime(v, t) { events.push({ op: 'ramp', v, t }); },
-                setValueCurveAtTime(curve, t, dur) {
-                    events.push({ op: 'curve', curve, t, dur });
-                },
+                setValueCurveAtTime(curve, t, dur) { events.push({ op: 'curve', curve, t, dur }); },
                 cancelScheduledValues() { events.length = 0; },
             };
-            return { gain, events, connect() {}, disconnect() {} };
+            const node = { gain, events, connect() {}, disconnect() {} };
+            /* The master gain is made before any burst; a burst's shape gain
+               immediately after its oscillator. */
+            const open = placed.length && placed[placed.length - 1].shape === null;
+            if (open) placed[placed.length - 1].shape = node;
+            return node;
         },
     };
     return ctx;
 }
-
-/* One AudioContext for the whole run, so `scheduleBurst` and `schedulePass`
-   place their edges into the same recorder. */
 const audioCtx = stubContext();
 
-/* `scheduleBurst` builds an oscillator and a gain and wires them together, so
-   the pairing is recovered by watching `connect` rather than by guessing. The
-   simplest honest way to do that is to record each burst as it is built. */
-const origGain = audioCtx.createGain.bind(audioCtx);
-const origOsc = audioCtx.createOscillator.bind(audioCtx);
-audioCtx.createOscillator = () => {
-    const osc = origOsc();
-    placed.push({ osc, shape: null });
-    return osc;
-};
-audioCtx.createGain = () => {
-    const node = origGain();
-    /* The master gain is made once, before any burst; a burst's shape gain is
-       made immediately after its oscillator. */
-    const open = placed.length && placed[placed.length - 1].shape === null;
-    if (open) placed[placed.length - 1].shape = node;
-    return node;
-};
-
 const byId = {};
-const doc = {
+globalThis.document = {
     hidden: false,
     getElementById: (id) => byId[id] || (byId[id] = element()),
     createElement: () => element(),
-    querySelector: () => element(),
-    querySelectorAll: () => [],
     addEventListener() {}, removeEventListener() {},
-    body: element(),
+    head: element(),
 };
+globalThis.location = { protocol: 'https:', hostname: 'bench.local', host: 'bench.local' };
+globalThis.window = { AudioContext: function () { return audioCtx; } };
+/* No server: the page's stated fallback is this browser's clock, said out loud. */
+globalThis.fetch = () => Promise.reject(new Error('no server in this harness'));
 
-const sandbox = {
-    console: { log() {}, warn() {}, error() {} },
-    document: doc,
-    window: { addEventListener() {}, removeEventListener() {},
-              location: { protocol: 'https:', hostname: 'bench.local', host: 'bench.local' } },
-    navigator: { onLine: true },
-    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-    /* No timers fire. The page's own header argues that a timer cannot place an
-       edge, so a test that let one run would be testing the thing the design
-       forbids. Every pass here is driven by hand. */
-    setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
-    requestAnimationFrame: () => 0, cancelAnimationFrame() {},
-    /* No server and no broker. Both legs are the page's stated fallback — it
-       plays on this browser's clock and says so — and the laws under test hold
-       either way, which is worth knowing. */
-    fetch: () => Promise.reject(new Error('no server in this harness')),
-    AudioContext: function () { return audioCtx; },
-    Date, Math, JSON, Number, String, Array, Object, Map, Set, Promise, Error,
-    isFinite, parseInt, parseFloat, Float32Array,
+const signal = await import('./dist/signalConfig.js');
+const audio = await import('./dist/audioEngine.js');
+const sched = await import('./dist/timeScheduler.js');
+const busMod = await import('./dist/mqttBus.js');
+const sync = await import('./dist/referenceSync.js');
+const app = await import('./dist/app.js');
+
+const page = {
+    SIGNAL: signal.SIGNAL, SILENCE_CHOICES: signal.SILENCE_CHOICES, secondKind: signal.secondKind,
+    scheduleBurst: (at, ms) => audio.scheduleBurst(at, ms, 55),
+    schedulePass: () => sched.schedulePass({
+        renderStatus() {}, renderFacts() {}, renderControls() {}, getLevel: () => 55,
+    }),
+    run: sched.run, nextMarkAfter: sched.nextMarkAfter,
+    renderFacts: app.renderFacts, publishMark: busMod.publishMark,
+    ref: sync.ref, bus: busMod.bus, MARK_TOPIC: busMod.MARK_TOPIC, MARK_SOURCE: busMod.MARK_SOURCE,
 };
-sandbox.globalThis = sandbox;
-sandbox.webkitAudioContext = sandbox.AudioContext;
-vm.createContext(sandbox);
+const setSilence = signal.setSilenceSeconds;
 
-/* The page's one script block, plus an epilogue in the SAME lexical scope —
-   `const` and `function` at the top level of a script do not land on the global
-   object, so the only way to reach them is from inside. */
-const html = fs.readFileSync(PAGE, 'utf8');
-const script = /<script>([\s\S]*?)<\/script>/.exec(html);
-if (!script) {
-    console.log('  ✗ no <script> block in index.html');
-    process.exit(1);
+/* ---------------- NO TIMER PLACES AN EDGE (read off the source) --------- */
+{
+    const engine = fs.readFileSync(path.join(HERE, 'src/audioEngine.ts'), 'utf8');
+    const scheduler = fs.readFileSync(path.join(HERE, 'src/timeScheduler.ts'), 'utf8');
+    ok('the only start( is osc.start(when), and the engine has no timer',
+       (engine.match(/\.start\(/g) || []).length === 1 && /osc\.start\(when\)/.test(engine)
+       && !/set(Timeout|Interval)\(/.test(engine));
+    ok('the interval timer only runs a scheduling pass',
+       /setInterval\(\(\) => schedulePass\(callbacks\), SCHEDULE_EVERY_MS\)/.test(scheduler));
+    ok('wall → audio is mapped off AudioContext.currentTime, once per pass',
+       /const nowAudio = ctx\.currentTime;/.test(scheduler)
+       && /audioAt = nowAudio \+ \(second - nowOfficial\) \/ 1000/.test(scheduler));
 }
-const EXPORTS = ['SIGNAL', 'SILENCE_CHOICES', 'secondKind', 'scheduleBurst',
-                 'schedulePass', 'minuteSounds', 'nextMarkAfter', 'run',
-                 'RISE', 'FALL', 'renderFacts', 'publishMark', 'synchronise',
-                 'ref', 'bus', 'MARK_TOPIC'];
-vm.runInContext(
-    script[1] + `\n;globalThis.__page = { ${EXPORTS.join(', ')} };\n`
-    + `globalThis.__set = (k, v) => { ({ silenceSeconds: (x) => silenceSeconds = x,`
-    + `  ctx: (x) => ctx = x, master: (x) => master = x })[k](v); };`,
-    sandbox, { filename: 'NRC Time Signal/index.html' });
-const page = sandbox.__page;
 
 console.log('\n  the time signal, as the schedule it actually generates');
 
@@ -198,7 +146,7 @@ ok('both announced silences are offered',
    this signal does not, and a check that read the source could not tell a
    deliberate keep from an accidental one. */
 for (const silence of page.SILENCE_CHOICES) {
-    sandbox.__set('silenceSeconds', silence);
+    setSilence(silence);
     const kinds = Array.from({ length: 60 }, (_, s) => page.secondKind(s));
 
     const pips = kinds.reduce((n, k) => n + (k === 'pip' ? 1 : 0), 0);
@@ -223,9 +171,8 @@ for (const silence of page.SILENCE_CHOICES) {
    pass is driven with the clocks stopped so its output is exactly reproducible,
    and the bursts are read off the stub graph. */
 {
-    sandbox.__set('silenceSeconds', 10);
-    sandbox.__set('ctx', audioCtx);
-    sandbox.__set('master', audioCtx.createGain());
+    setSilence(10);
+    audio.initAudio(55);
     placed.length = 0;
 
     page.run.mode = 'minute';
@@ -368,6 +315,10 @@ for (const [what, ms] of [['a pip', 300], ['the dash', 1000]]) {
        + 'not a fact',
        typeof mark.source === 'string' && mark.source.length > 0,
        String(mark.source));
+    ok('the source names the folder this page is served from',
+       mark.source === page.MARK_SOURCE
+       && mark.source === `APK:Softapps/TIME/${path.basename(HERE)}`,
+       `${mark.source} vs APK:Softapps/TIME/${path.basename(HERE)}`);
 
     page.bus.client = null;
     page.bus.state = 'not tried';

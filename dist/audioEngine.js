@@ -1,32 +1,24 @@
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.getAudioContext = getAudioContext;
-exports.getMasterGain = getMasterGain;
-exports.levelToGain = levelToGain;
-exports.levelToDb = levelToDb;
-exports.initAudio = initAudio;
-exports.scheduleBurst = scheduleBurst;
-const signalConfig_js_1 = require("./signalConfig.js");
+import { SIGNAL } from './signalConfig.js';
 let ctx = null;
 let master = null;
-function getAudioContext() {
+export function getAudioContext() {
     return ctx;
 }
-function getMasterGain() {
+export function getMasterGain() {
     return master;
 }
-function levelToGain(pct) {
+export function levelToGain(pct) {
     if (pct <= 0)
         return 0;
     const db = -40 + (pct / 100) * 40;
     return Math.pow(10, db / 20);
 }
-function levelToDb(pct) {
+export function levelToDb(pct) {
     if (pct <= 0)
         return '−∞';
     return `−${(40 - (pct / 100) * 40).toFixed(0)} dBFS`;
 }
-function initAudio(initialLevelPct) {
+export function initAudio(initialLevelPct) {
     if (!ctx) {
         const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
         ctx = new AudioCtxClass({ latencyHint: 'interactive' });
@@ -51,13 +43,13 @@ function raisedCosine(rising) {
 }
 const RISE = raisedCosine(true);
 const FALL = raisedCosine(false);
-function scheduleBurst(when, durationMs, initialLevelPct) {
+export function scheduleBurst(when, durationMs, initialLevelPct) {
     const context = initAudio(initialLevelPct);
-    const edge = signalConfig_js_1.SIGNAL.edgeMs / 1000;
+    const edge = SIGNAL.edgeMs / 1000;
     const duration = durationMs / 1000;
     const osc = context.createOscillator();
     osc.type = 'sine';
-    osc.frequency.value = signalConfig_js_1.SIGNAL.toneHz;
+    osc.frequency.value = SIGNAL.toneHz;
     const shape = context.createGain();
     shape.gain.value = 0;
     if (master) {

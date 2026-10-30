@@ -41,8 +41,8 @@
     on scheduling jitter.
 
     So nothing here is played by a timer. Every burst is scheduled ON THE AUDIO
-    CLOCK, by start(when) against AudioContext.currentTime, minutes ahead of
-    being heard. The audio clock runs in the audio thread and is sample-accurate;
+    CLOCK, by start(when) against AudioContext.currentTime, LOOKAHEAD_MS (2 s,
+    src/timeScheduler.ts) ahead of being heard. The audio clock runs in the audio thread and is sample-accurate;
     a timer's only job in this page is to wake up occasionally and schedule the
     NEXT stretch, and it can be as late as it likes doing that without moving a
     single edge. This is the standard "a tale of two clocks" lookahead
@@ -56,7 +56,8 @@
     the host — the same NTP-style exchange the Official Time page makes. That is
     what makes the dash land on NRC's second rather than on this laptop's.
 
-    Served from APK:OS/server.py, or the mark is unverified: /api/time is where
+    Served by the OS API (PODS/POD.THIN/WEB.OsApi/SRC/server.py, GET /api/time),
+    or the mark is unverified: /api/time is where
     that offset comes from, and it is the only thing standing between this and a
     tone generator. Opened from disk or published to apk.audio — no Python
     either place — the exchange fails, officialNowMs collapses to this browser's
@@ -66,9 +67,10 @@
     ------------------------------------------------------------ the mark, out
 
     This is the only thing on the bench that knows the exact wall instant of the
-    next mark, minutes ahead, on a sample-accurate clock, and for most of its
-    life it kept that entirely to itself. It now publishes it: one RETAINED
-    message on APK.audio/Time/Mark per scheduling pass, carrying the instant, the
+    next mark on a sample-accurate clock, and for most of its life it kept
+    that entirely to itself. It now publishes it: one RETAINED message on
+    APK.audio/Time/Mark each time the next mark changes (every scheduling pass
+    offers it; one already sent is not resent -- publishMark in src/mqttBus.ts), carrying the instant, the
     offset it was computed with, and whether that offset was measured at all.
 
     Published FROM THE SCHEDULER, at the moment the wall-to-audio mapping is
