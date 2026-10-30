@@ -5,7 +5,9 @@
 - **Build:** by hand. `npm run build` (`tsc -p tsconfig.json`) writes `dist/`, which is committed;
   no image or CI compiles it. There are no dependencies; `tsc` comes from wherever you have it
   (e.g. `../../EDITORS/EDITORS.CAD.Like.audio/node_modules/.bin/tsc`).
-- **Test:** by hand, `npm test`. No workflow runs it.
+- **Test:** `npm test`, and the root checker runs it: `.apk.scripts/check.sh softapp-dist`
+  (a default lane) rebuilds `src/` into a scratch dir, fails when it differs from the committed
+  `dist/`, then runs `npm test`.
 - **Image:** `PODS/POD.THIN/WEB.Frontend-Assets/Docker/Dockerfile` copies `PODS/POD.THIN/Softapps`
   (sources and committed `dist/`) to `/srv/www/Softapps`, linked as `/srv/www/APK:Softapps`; the
   Storage-Portal (:8080) proxies `/APK:Softapps/` to it.
@@ -16,6 +18,6 @@
 - **After an edit:** `npm run build && npm test`, commit `src/` and `dist/` together, then
   `up-stack.sh WEB.Frontend-Assets` (`PODS/POD.manager/MANAGER.Docktor/K8/up-stack.sh`) and bump
   the submodule pointer in APK.audio.
-- **Not automated:** compiling `dist/`, running the test, checking `dist/` matches `src/`. No public
-  site.
+- **Not automated:** compiling `dist/` (the checker only says when it is stale; you rebuild and
+  commit it). No CI runs the checker. No public site.
 - **Smoke:** [SMOKE.md](../🧩Manual%20and%20Artifacts/SMOKE.md), written by `.apk.scripts/smoke.py`.
