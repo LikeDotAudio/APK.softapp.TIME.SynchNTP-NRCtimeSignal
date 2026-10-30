@@ -13,4 +13,4 @@ Is `TIME.SynchNTP-NRCtimeSignal` deployed? Written by `.apk.scripts/smoke.py` fr
 
 Re-run: `python3 .apk.scripts/smoke.py PODS/POD.THIN/Softapps/TIME/TIME.SynchNTP-NRCtimeSignal`
 
-<!-- smoke:sig 935e62a862de since 2026-10-30 12:51 EDT -->
+<!-- smoke:sig d0d610ebe321 since 2026-10-30 12:51 EDT -->
