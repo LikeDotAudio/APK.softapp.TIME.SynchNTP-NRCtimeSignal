@@ -24,6 +24,11 @@
   commit it). No CI runs the checker. No public site.
 - **Smoke:** [SMOKE.md](../🧩Manual%20and%20Artifacts/SMOKE.md), written by `.apk.scripts/smoke.py`.
 
+## Delivered 2026-10-31: portable file names (no `:` `|` or case twins)
+
+- The monorepo now checks out on Windows and macOS: no tracked name holds `<>:"|?*`, a trailing dot or space, a device name or a case-only twin. Colon folders became dot folders (the POD.x convention).
+- `vendor/apk-contracts/` re-synced: the bundled topic grammar names its producer `PLUGIN.CHROMECAST/SRC/Discovery.ChromeCast/src/lib.rs`. No behaviour change.
+
 ## Delivered from the 2026-10-30 audit
 
 Part of the APK:OS shell (the "Time Signal" tile, Utilities · 01 Source); its retained mark feeds AUDIO.komand; its `/api/time` client is also TIME.nrc's.
