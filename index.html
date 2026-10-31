@@ -101,6 +101,8 @@
     there is no click.
 -->
 
+<!-- The accent is the token (contracts/tokens/brand.json), from the copy this repo vendors. -->
+<link rel="stylesheet" href="vendor/apk-contracts/apk-tokens.css">
 <style>
     :root {
         --bg: #0e0f10;
@@ -108,7 +110,7 @@
         --line: #2a2c2f;
         --ink: #e8e8e8;
         --ink-soft: #8b8f94;
-        --accent: rgb(244, 144, 44);
+        --accent: var(--apk-accent);
         --live: #2fbf5f;
         --flag: #d3222a;
     }
