@@ -18,8 +18,8 @@ export const MARK_TOPIC = Topics.timeMark();
 export const BUS_HELPER = '/FrontEnd/shared/apk-bus.js';
 /* Who published the mark: this softapp's served path, the folder it lives in. */
 export const MARK_SOURCE = 'APK:Softapps/TIME/TIME.SynchNTP-NRCtimeSignal';
-/* Mark payload version (see the handoff in DELIVERY: TimeMarkSchema to declare
-   it). Consumers that do not know it ignore it — AUDIO.komand reads two fields. */
+/* Mark payload version, declared optional by TimeMarkSchema (contracts
+   36273b972, with `instance`). AUDIO.komand reads two fields and ignores it. */
 export const MARK_SCHEMA_VERSION = 1;
 /* Which open tab this is. Two live tabs both publish the retained mark; with
    this a reader can tell them apart instead of seeing one flapping writer. */

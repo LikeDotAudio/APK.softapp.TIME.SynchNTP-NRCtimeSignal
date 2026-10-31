@@ -327,6 +327,9 @@ for (const [what, ms] of [['a pip', 300], ['the dash', 1000]]) {
                            'offsetMs', 'silenceSeconds', 'source',
                            'schemaVersion', 'instance'].sort()),
        JSON.stringify(Object.keys(mark).sort()));
+    ok('the contract declares both (it keeps them, not strips them)',
+       parsed.success && parsed.data.schemaVersion === 1 && parsed.data.instance === mark.instance,
+       parsed.success ? JSON.stringify(parsed.data) : '');
     ok('schemaVersion is 1 and instance names this tab',
        mark.schemaVersion === 1 && mark.instance === page.MARK_INSTANCE
        && /^[0-9a-f]{1,8}$/.test(mark.instance), JSON.stringify(mark));

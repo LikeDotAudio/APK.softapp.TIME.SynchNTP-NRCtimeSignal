@@ -30,4 +30,4 @@ Delivered items are recorded in [🌍Publishing/DELIVERY.md](../%F0%9F%8C%8DPubl
 ## Findings
 1. **Good: a deliberate, documented payload.** [`src/mqttBus.ts`](../../src/mqttBus.ts) publishes `{nextMarkEpochMs, offsetMs, delayMs, silenceSeconds, computedAt, measured, source, schemaVersion, instance}` retained and clears it on stop (`clearMark`). The consumer AUDIO.komand reads only `offsetMs`, explicitly because the instants go stale in a retained topic.
 2. **Good: the shape is tested against the contract.** [`signal-laws.test.js`](../../signal-laws.test.js) runs `TimeMarkSchema` over the mark the page publishes.
-3. **Residual — the contract does not yet declare `schemaVersion`/`instance`, and OsApi does not yet send `v`.** Both tolerated (unknown keys stripped / `v` absent = 1); handoffs filed to root contracts and WEB.OsApi.
+3. **Closed — contract and server caught up.** `TimeMarkSchema` declares `schemaVersion`/`instance` (contracts 36273b972; the test asserts they are kept) and WEB.OsApi's `server_time()` sends `v: 1` (parsed by `api-time.test.js`).
