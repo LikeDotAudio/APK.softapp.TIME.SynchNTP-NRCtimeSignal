@@ -34,3 +34,8 @@ Part of the APK:OS shell (the "Time Signal" tile, Utilities · 01 Source); its r
 - **TypeScript as a devDependency, one check command** — `typescript` 5.9.3 pinned; `npm run check` builds, fails if `dist/` changed, then tests (no CI by design). `dist/` is byte-identical to the root lane's tsc 7 build. README no longer reaches into EDITORS.CAD for `tsc`.
 - **Mark carries `schemaVersion` and a per-instance id** — `schemaVersion: 1` and `instance` (per tab) added; consumers ignore unknown keys (AUDIO.komand reads two fields; `TimeMarkSchema` strips). Handoff filed for contracts to declare both.
 - **One `/api/time` client** (with TIME.nrc) — `src/timeApi.ts`: versioned reply parser (`v` absent = 1, others refused by name), NTP sample, exchange (HTTP status / non-JSON / unreachable each named), burst. TIME.nrc imports `dist/referenceSync.js`. `api-time.test.js` parses the real WEB.OsApi `server_time()` answer; `API_TIME_URL=` checks a live node. Handoff filed for OsApi to send `v: 1`.
+
+### From the SDK/contracts audit (LOOSE-sdk-time-synchntp-nrctimesignal)
+
+- **WS-05 Broker from the shell, not ws://host:9001** — delivered above (shared bus helper `APKBus.connect`: `oa_bus_url`, shell session, same-origin `/mqtt`; the one vendored mqtt.js).
+- **WS-06 Topic and schema from the contract** — delivered above (`MARK_TOPIC = Topics.timeMark()` from the vendored bundle, test asserts equality with `@apkaudio/contracts` and runs `TimeMarkSchema`). Vendored `apk-contracts.mjs` refreshed to the current contracts build.
