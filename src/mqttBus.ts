@@ -2,11 +2,22 @@ import { BusInfo } from './types.js';
 import { ref } from './referenceSync.js';
 import { getSilenceSeconds } from './signalConfig.js';
 
+/* `Topics.timeMark()` in root contracts mints this; signal-laws.test.js asserts
+   the two are equal, so the literal cannot drift from the contract unseen. */
 export const MARK_TOPIC = 'APK.audio/Time/Mark';
-export const MQTT_LIB = '/engine/vendor/mqtt.min.js';
-export const BUS_WS_PORT = 9001;
+/* The shell's one softapp bus helper (WEB.Frontend-Assets
+   SRC/FrontEnd/shared/apk-bus.js): broker URL discovery (the OS shell's own
+   session when framed, `oa_bus_url`, same-origin /mqtt), the one vendored
+   mqtt.js, credentials passed through. This page no longer guesses ws://:9001. */
+export const BUS_HELPER = '/FrontEnd/shared/apk-bus.js';
 /* Who published the mark: this softapp's served path, the folder it lives in. */
 export const MARK_SOURCE = 'APK:Softapps/TIME/TIME.SynchNTP-NRCtimeSignal';
+/* Mark payload version (see the handoff in DELIVERY: TimeMarkSchema to declare
+   it). Consumers that do not know it ignore it — AUDIO.komand reads two fields. */
+export const MARK_SCHEMA_VERSION = 1;
+/* Which open tab this is. Two live tabs both publish the retained mark; with
+   this a reader can tell them apart instead of seeing one flapping writer. */
+export const MARK_INSTANCE = Math.random().toString(16).slice(2, 10);
 
 export const bus: BusInfo = {
     state: 'not tried',
@@ -17,64 +28,66 @@ export const bus: BusInfo = {
     lastMark: null
 };
 
-let mqttLoading: Promise<any> | null = null;
+let helperLoading: Promise<any> | null = null;
 
-export function brokerSeedUrl(): string {
-    const host = location.hostname;
-    const loopback = !host || host === 'localhost' || host === '127.0.0.1' || host === '::1';
-    return `ws://${loopback ? '127.0.0.1' : host}:${BUS_WS_PORT}`;
-}
-
-export function withMqttLib(): Promise<any> {
-    if ((window as any).mqtt) return Promise.resolve((window as any).mqtt);
-    if (mqttLoading) return mqttLoading;
-    mqttLoading = new Promise((resolve, reject) => {
+export function withBusHelper(): Promise<any> {
+    const w = window as any;
+    if (w.APKBus) return Promise.resolve(w.APKBus);
+    if (helperLoading) return helperLoading;
+    helperLoading = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = MQTT_LIB;
-        script.onload = () => (window as any).mqtt
-            ? resolve((window as any).mqtt)
-            : reject(new Error('mqtt.js loaded but exported nothing'));
-        script.onerror = () => reject(new Error(`no mqtt.js at ${MQTT_LIB}`));
+        script.src = BUS_HELPER;
+        script.onload = () => w.APKBus
+            ? resolve(w.APKBus)
+            : reject(new Error('apk-bus.js loaded but exported nothing'));
+        script.onerror = () => reject(new Error(`no bus helper at ${BUS_HELPER}`));
         document.head.appendChild(script);
     });
-    return mqttLoading;
+    return helperLoading;
 }
 
 export function connectBus(onUpdate?: () => void) {
     if (bus.state !== 'not tried') return;
     bus.state = 'connecting';
-    bus.url = brokerSeedUrl();
     if (onUpdate) onUpdate();
 
-    withMqttLib().then(mqtt => {
-        const client = mqtt.connect(bus.url, {
-            clientId: 'nrc-time-signal-' + Math.random().toString(16).slice(2, 8),
-            reconnectPeriod: 5000,
-            connectTimeout: 4000
-        });
-        client.on('connect', () => {
-            bus.state = 'live';
-            bus.why = '';
-            if (onUpdate) onUpdate();
-        });
-        client.on('error', (err: any) => {
-            bus.state = 'unavailable';
-            bus.why = String(err && err.message || err);
-            if (onUpdate) onUpdate();
-        });
-        client.on('close', () => {
-            if (bus.state === 'live') {
+    withBusHelper()
+        .then(APKBus => APKBus.connect({ clientId: 'nrc-time-signal-' + MARK_INSTANCE }))
+        .then((link: any) => {
+            if (!link) {
                 bus.state = 'unavailable';
-                bus.why = 'connection closed';
+                bus.why = 'this page has no broker';
+                if (onUpdate) onUpdate();
+                return;
             }
+            bus.client = link;
+            bus.url = link.url || null;
+            const live = () => {
+                bus.state = 'live';
+                bus.why = '';
+                bus.url = link.url || bus.url;
+                if (onUpdate) onUpdate();
+            };
+            link.on('connect', live);
+            link.on('error', (err: any) => {
+                bus.state = 'unavailable';
+                bus.why = String(err && err.message || err);
+                if (onUpdate) onUpdate();
+            });
+            link.on('close', () => {
+                if (bus.state === 'live') {
+                    bus.state = 'unavailable';
+                    bus.why = 'connection closed';
+                }
+                if (onUpdate) onUpdate();
+            });
+            if (link.connected) live();
+        })
+        .catch((err: any) => {
+            bus.state = 'unavailable';
+            bus.why = err.message;
             if (onUpdate) onUpdate();
         });
-        bus.client = client;
-    }).catch(err => {
-        bus.state = 'unavailable';
-        bus.why = err.message;
-        if (onUpdate) onUpdate();
-    });
 }
 
 export function publishMark(nextMarkEpochMs: number | null, computedAtMs: number, onUpdate?: () => void) {
@@ -90,17 +103,12 @@ export function publishMark(nextMarkEpochMs: number | null, computedAtMs: number
         silenceSeconds: getSilenceSeconds(),
         computedAt: computedAtMs,
         measured: ref.offsetMs !== null,
-        source: MARK_SOURCE
-    }), { retain: true, qos: 0 }, (err: any) => {
-        if (err) {
-            bus.state = 'unavailable';
-            bus.why = String(err.message || err);
-            if (onUpdate) onUpdate();
-        } else {
-            bus.published += 1;
-            if (onUpdate) onUpdate();
-        }
-    });
+        source: MARK_SOURCE,
+        schemaVersion: MARK_SCHEMA_VERSION,
+        instance: MARK_INSTANCE
+    }), { retain: true, qos: 0 });
+    bus.published += 1;
+    if (onUpdate) onUpdate();
 }
 
 export function clearMark(onUpdate?: () => void) {

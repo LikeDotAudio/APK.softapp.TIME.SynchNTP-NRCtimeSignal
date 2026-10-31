@@ -2,9 +2,15 @@
   "name": "apk-softapp-time-signal",
   "private": true,
   "type": "module",
-  "description": "NRC time signal softapp. No runtime dependencies; dist/ is committed and served as is.",
+  "description": "NRC time signal softapp. No runtime dependencies; dist/ is committed and served as is. devDependencies are build/test only: typescript compiles src/ → dist/, @apkaudio/contracts (the monorepo's root contracts, built) is what the published mark is validated against.",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "node signal-laws.test.js"
+    "check:dist": "tsc -p tsconfig.json && git diff --exit-code -- dist/",
+    "test": "node signal-laws.test.js && node api-time.test.js",
+    "check": "npm run check:dist && npm test"
+  },
+  "devDependencies": {
+    "@apkaudio/contracts": "file:../../../../../contracts",
+    "typescript": "5.9.3"
   }
 }

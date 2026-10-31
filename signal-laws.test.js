@@ -102,6 +102,23 @@ const sched = await import('./dist/timeScheduler.js');
 const busMod = await import('./dist/mqttBus.js');
 const sync = await import('./dist/referenceSync.js');
 const app = await import('./dist/app.js');
+/* The contract, built. `npm install` links it (file:../../../../../contracts);
+   its dist/ is gitignored there, so a fresh checkout needs
+   `npm --prefix ../../../../../contracts run build` first — said, not skipped. */
+let contracts;
+try {
+    contracts = await import('@apkaudio/contracts');
+} catch (linked) {
+    /* No `npm install` here (the root check lane runs npm test without one):
+       the same package by its monorepo path. */
+    try {
+        contracts = await import('../../../../../contracts/dist/index.js');
+    } catch (err) {
+        console.log(`  ✗ @apkaudio/contracts is not importable (${linked.message})\n`
+            + '      run: npm --prefix ../../../../../contracts run build  (and npm install here)');
+        process.exit(1);
+    }
+}
 
 const page = {
     SIGNAL: signal.SIGNAL, SILENCE_CHOICES: signal.SILENCE_CHOICES, secondKind: signal.secondKind,
@@ -112,6 +129,7 @@ const page = {
     run: sched.run, nextMarkAfter: sched.nextMarkAfter,
     renderFacts: app.renderFacts, publishMark: busMod.publishMark,
     ref: sync.ref, bus: busMod.bus, MARK_TOPIC: busMod.MARK_TOPIC, MARK_SOURCE: busMod.MARK_SOURCE,
+    MARK_INSTANCE: busMod.MARK_INSTANCE,
 };
 const setSilence = signal.setSilenceSeconds;
 
@@ -282,35 +300,36 @@ for (const [what, ms] of [['a pip', 300], ['the dash', 1000]]) {
        sent.map(s => s.topic).join(','));
     const mark = sent.length ? JSON.parse(sent[0].payload) : {};
 
-    /* THE RULES `TimeMarkSchema` STATES, RESTATED HERE BECAUSE THE SCHEMA
-       CANNOT BE REACHED FROM THIS HARNESS — and that is a defect, not a
-       choice. `contracts/src/time-mark.ts` is TypeScript and needs zod 4;
-       this checkout's only zod is 3, the contracts package has no
-       `node_modules` and no built `dist/`, and this file is a plain `node`
-       harness with no build step behind it (the page it drives runs from
-       `file://`, which is why the gate lives here and not in the page).
-       PLAN-875.01 stays open on that half. What follows is at least the RULES
-       rather than three sampled fields — the whole-minute refinement and the
-       `measured`/`offsetMs` cross-check are the two the schema adds over a
-       field list, and the key-set assertion is what catches a field added or
-       dropped without this file moving. */
+    /* VALIDATED AGAINST THE REAL `TimeMarkSchema` (root contracts, built),
+       not a restatement of its rules. PLAN-875.01's open half: the package is a
+       devDependency (`file:` link to the monorepo's contracts/), so this is the
+       same zod object AUDIO.komand's twin is held to. A mark the schema refuses
+       fails here with the schema's own words. */
+    const parsed = contracts.TimeMarkSchema.safeParse(mark);
+    ok('the published mark passes TimeMarkSchema',
+       parsed.success,
+       parsed.success ? '' : JSON.stringify(parsed.error.issues));
+    ok('and the schema is really applied: off-minute or lying `measured` is refused',
+       !contracts.TimeMarkSchema.safeParse({ ...mark, nextMarkEpochMs: mark.nextMarkEpochMs + 1 }).success
+       && !contracts.TimeMarkSchema.safeParse({ ...mark, measured: true }).success);
     ok('and it is flagged unmeasured', mark.measured === false,
        JSON.stringify(mark));
     ok('with the silence it was computed under', mark.silenceSeconds === 10,
        JSON.stringify(mark));
-    ok('the mark falls on a whole minute boundary, as TimeMarkSchema refines',
-       Number.isInteger(mark.nextMarkEpochMs) && mark.nextMarkEpochMs > 0
-       && mark.nextMarkEpochMs % 60000 === 0,
-       String(mark.nextMarkEpochMs));
-    ok('`measured` says exactly whether `offsetMs` is present, as the schema '
-       + 'cross-checks',
-       mark.measured === (mark.offsetMs !== null),
-       `measured=${mark.measured} offsetMs=${mark.offsetMs}`);
-    ok('the payload carries the seven fields the schema names, and no others',
+    ok('disciplineOffsetMs refuses an unmeasured mark',
+       parsed.success && contracts.disciplineOffsetMs(parsed.data) === null);
+    ok('the topic is the one contracts mints (Topics.timeMark())',
+       page.MARK_TOPIC === contracts.Topics.timeMark(),
+       `${page.MARK_TOPIC} vs ${contracts.Topics.timeMark()}`);
+    ok('the payload is the schema\u2019s seven fields plus schemaVersion and instance, no others',
        JSON.stringify(Object.keys(mark).sort())
        === JSON.stringify(['computedAt', 'delayMs', 'measured', 'nextMarkEpochMs',
-                           'offsetMs', 'silenceSeconds', 'source'].sort()),
+                           'offsetMs', 'silenceSeconds', 'source',
+                           'schemaVersion', 'instance'].sort()),
        JSON.stringify(Object.keys(mark).sort()));
+    ok('schemaVersion is 1 and instance names this tab',
+       mark.schemaVersion === 1 && mark.instance === page.MARK_INSTANCE
+       && /^[0-9a-f]{1,8}$/.test(mark.instance), JSON.stringify(mark));
     ok('and it says who published it — a retained fact with no provenance is '
        + 'not a fact',
        typeof mark.source === 'string' && mark.source.length > 0,

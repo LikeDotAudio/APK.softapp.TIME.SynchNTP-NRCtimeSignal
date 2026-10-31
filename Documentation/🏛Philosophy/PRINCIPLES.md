@@ -23,8 +23,14 @@ fabrication"); this page names what this app keeps.
    `measured: false` (`src/mqttBus.ts:92`).
 5. **Retained for late joiners, cleared on stop.** The mark is retained (`src/mqttBus.ts:94`) and
    an empty retained payload clears it (`clearMark`, `:109`).
-6. **The broker is where the page came from.** `ws://<page host>:9001`, no discovery
-   (`brokerSeedUrl`, `src/mqttBus.ts:22`); no broker is not an error.
+6. **The broker is the shell's.** The mark goes out through `/FrontEnd/shared/apk-bus.js`
+   (`APKBus.connect`, `connectBus` in `src/mqttBus.ts`) — the OS shell's session when framed,
+   `oa_bus_url`, or the same-origin gateway — not a guessed `:9001`; no broker is not an error.
+8. **One `/api/time` client, versioned.** `src/timeApi.ts` is the only exchange; TIME.nrc imports
+   the built module. A reply with an unknown `v` is refused by name (`ref.failed`), never
+   half-read. `api-time.test.js` parses the real `server_time()`.
+9. **The mark is held to the contract, not to a restatement of it.** `signal-laws.test.js`
+   validates it with `TimeMarkSchema` from root contracts and the topic with `Topics.timeMark()`.
 7. **Provenance names the folder.** `source` is `MARK_SOURCE`
    (`src/mqttBus.ts:9`), this softapp's served path; the test checks it against the folder name.
 
@@ -35,6 +41,5 @@ fabrication"); this page names what this app keeps.
 - **The offset is only as good as the host.** `/api/time` answers from the host clock
   (`server_time`, `PODS/POD.THIN/WEB.OsApi/SRC/server.py:524`); NRC traceability is upstream of
   this page, and `factSync` shows whether the host says it is NTP-disciplined.
-- **The mark is not checked against `TimeMarkSchema` here.** `contracts/src/time-mark.ts` needs zod
-  4 and a build; the test restates its rules instead (whole-minute mark, `measured` ↔ `offsetMs`,
-  the seven keys).
+- **The topic is still a literal at run time.** `MARK_TOPIC` equals `Topics.timeMark()` (asserted
+  by the test), but the page does not load the contracts browser bundle to mint it.

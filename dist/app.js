@@ -148,11 +148,11 @@ export function renderFacts() {
             bus.state === 'not tried'
                 ? `${MARK_TOPIC}, retained — connects on the first click`
                 : bus.state === 'connecting'
-                    ? `Connecting to ${bus.url}…`
+                    ? `Connecting to ${bus.url || 'the shell\u2019s broker'}…`
                     : bus.state === 'live'
                         ? `${MARK_TOPIC}, retained · ${bus.published} sent to ${bus.url}` +
                             (ref.offsetMs === null ? ' · flagged unmeasured' : '')
-                        : `No broker at ${bus.url} — the signal is unaffected, nothing is ` +
+                        : `No broker${bus.url ? ` at ${bus.url}` : ''} — the signal is unaffected, nothing is ` +
                             `listening to it${bus.why ? ` (${bus.why})` : ''}`;
     }
 }

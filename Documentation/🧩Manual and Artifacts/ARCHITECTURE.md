@@ -14,10 +14,11 @@ placement and the bus state. A click is needed before any sound (browser autopla
 |---|---|
 | `index.html` | Markup, styles, the design notes (comment in `<head>`); loads `./dist/app.js` as a module |
 | `src/signalConfig.ts` | `SIGNAL`, `SILENCE_CHOICES`, `secondKind(s)` → `dash` / `silent` / `pip` |
-| `src/referenceSync.ts` | `exchange()` against `GET /api/time` (`received_ms`, `replied_ms`); `synchronise()` keeps the lowest-delay sample |
+| `src/timeApi.ts` | The shared `/api/time` client: `parseTimeReply` (versioned), `sampleFrom`, `exchange`, `bestOf` |
+| `src/referenceSync.ts` | `ref` + `synchronise()` keeping the lowest-delay sample; imported by TIME.nrc |
 | `src/audioEngine.ts` | Lazy `AudioContext` + master gain; `scheduleBurst(when, ms)` builds oscillator → shape gain → master |
 | `src/timeScheduler.ts` | `run` state, `schedulePass`, `start`, `stopNow`, `nextMarkAfter`; `LOOKAHEAD_MS` 2000, `SCHEDULE_EVERY_MS` 250 |
-| `src/mqttBus.ts` | Loads mqtt.js from `/engine/vendor/mqtt.min.js`, connects to `ws://<host>:9001`, `publishMark`, `clearMark` |
+| `src/mqttBus.ts` | Loads `/FrontEnd/shared/apk-bus.js`, `APKBus.connect`, `publishMark` (with `schemaVersion`, `instance`), `clearMark` |
 | `src/app.ts` | DOM wiring, minute map, facts table, the 60 s re-sync |
 | `dist/*.js` | `tsc` output (ES2022 modules), committed and served |
 | `signal-laws.test.js` | Imports `dist/` against a stub `AudioContext` and asserts the laws |
@@ -27,7 +28,7 @@ placement and the bus state. A click is needed before any sound (browser autopla
 ```
 click → start(mode)
           ├─ initAudio()          AudioContext + master gain
-          ├─ connectBus()         mqtt.js → ws://<host>:9001
+          ├─ connectBus()         APKBus.connect() (shell broker)
           └─ every 250 ms: schedulePass()
                  nowOfficial = Date.now() + ref.offsetMs        (referenceSync)
                  nowAudio    = ctx.currentTime
@@ -50,6 +51,8 @@ The subscriber that uses it, `PODS/POD.THICK/AUDIO.komand/src/time_of_day.rs`, r
 ## Build and test
 
 ```sh
+npm install --offline   # typescript 5.9.3 + @apkaudio/contracts link (dev only)
 npm run build   # tsc -p tsconfig.json → dist/
-npm test        # node signal-laws.test.js
+npm test        # signal-laws.test.js (mark vs TimeMarkSchema) + api-time.test.js (/api/time contract)
+npm run check   # build, fail if dist/ changed, test
 ```

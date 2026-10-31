@@ -12,9 +12,12 @@ export type BusState = 'not tried' | 'connecting' | 'live' | 'unavailable';
 export interface TimeReference {
     offsetMs: number | null;
     delayMs: number | null;
-    sync: { source?: string; synchronised?: boolean } | null;
+    sync: { source?: string | null; synchronised?: boolean | null; [key: string]: unknown } | null;
     source: string | null;
+    resolutionNs: number | null;
     at: number | null;
+    /** Why the last burst measured nothing, or null. */
+    failed: string | null;
 }
 
 export interface BusInfo {

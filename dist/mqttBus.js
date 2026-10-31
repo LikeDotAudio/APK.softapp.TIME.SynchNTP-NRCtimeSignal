@@ -1,10 +1,21 @@
 import { ref } from './referenceSync.js';
 import { getSilenceSeconds } from './signalConfig.js';
+/* `Topics.timeMark()` in root contracts mints this; signal-laws.test.js asserts
+   the two are equal, so the literal cannot drift from the contract unseen. */
 export const MARK_TOPIC = 'APK.audio/Time/Mark';
-export const MQTT_LIB = '/engine/vendor/mqtt.min.js';
-export const BUS_WS_PORT = 9001;
+/* The shell's one softapp bus helper (WEB.Frontend-Assets
+   SRC/FrontEnd/shared/apk-bus.js): broker URL discovery (the OS shell's own
+   session when framed, `oa_bus_url`, same-origin /mqtt), the one vendored
+   mqtt.js, credentials passed through. This page no longer guesses ws://:9001. */
+export const BUS_HELPER = '/FrontEnd/shared/apk-bus.js';
 /* Who published the mark: this softapp's served path, the folder it lives in. */
 export const MARK_SOURCE = 'APK:Softapps/TIME/TIME.SynchNTP-NRCtimeSignal';
+/* Mark payload version (see the handoff in DELIVERY: TimeMarkSchema to declare
+   it). Consumers that do not know it ignore it — AUDIO.komand reads two fields. */
+export const MARK_SCHEMA_VERSION = 1;
+/* Which open tab this is. Two live tabs both publish the retained mark; with
+   this a reader can tell them apart instead of seeing one flapping writer. */
+export const MARK_INSTANCE = Math.random().toString(16).slice(2, 10);
 export const bus = {
     state: 'not tried',
     why: '',
@@ -13,54 +24,57 @@ export const bus = {
     published: 0,
     lastMark: null
 };
-let mqttLoading = null;
-export function brokerSeedUrl() {
-    const host = location.hostname;
-    const loopback = !host || host === 'localhost' || host === '127.0.0.1' || host === '::1';
-    return `ws://${loopback ? '127.0.0.1' : host}:${BUS_WS_PORT}`;
-}
-export function withMqttLib() {
-    if (window.mqtt)
-        return Promise.resolve(window.mqtt);
-    if (mqttLoading)
-        return mqttLoading;
-    mqttLoading = new Promise((resolve, reject) => {
+let helperLoading = null;
+export function withBusHelper() {
+    const w = window;
+    if (w.APKBus)
+        return Promise.resolve(w.APKBus);
+    if (helperLoading)
+        return helperLoading;
+    helperLoading = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = MQTT_LIB;
-        script.onload = () => window.mqtt
-            ? resolve(window.mqtt)
-            : reject(new Error('mqtt.js loaded but exported nothing'));
-        script.onerror = () => reject(new Error(`no mqtt.js at ${MQTT_LIB}`));
+        script.src = BUS_HELPER;
+        script.onload = () => w.APKBus
+            ? resolve(w.APKBus)
+            : reject(new Error('apk-bus.js loaded but exported nothing'));
+        script.onerror = () => reject(new Error(`no bus helper at ${BUS_HELPER}`));
         document.head.appendChild(script);
     });
-    return mqttLoading;
+    return helperLoading;
 }
 export function connectBus(onUpdate) {
     if (bus.state !== 'not tried')
         return;
     bus.state = 'connecting';
-    bus.url = brokerSeedUrl();
     if (onUpdate)
         onUpdate();
-    withMqttLib().then(mqtt => {
-        const client = mqtt.connect(bus.url, {
-            clientId: 'nrc-time-signal-' + Math.random().toString(16).slice(2, 8),
-            reconnectPeriod: 5000,
-            connectTimeout: 4000
-        });
-        client.on('connect', () => {
-            bus.state = 'live';
-            bus.why = '';
+    withBusHelper()
+        .then(APKBus => APKBus.connect({ clientId: 'nrc-time-signal-' + MARK_INSTANCE }))
+        .then((link) => {
+        if (!link) {
+            bus.state = 'unavailable';
+            bus.why = 'this page has no broker';
             if (onUpdate)
                 onUpdate();
-        });
-        client.on('error', (err) => {
+            return;
+        }
+        bus.client = link;
+        bus.url = link.url || null;
+        const live = () => {
+            bus.state = 'live';
+            bus.why = '';
+            bus.url = link.url || bus.url;
+            if (onUpdate)
+                onUpdate();
+        };
+        link.on('connect', live);
+        link.on('error', (err) => {
             bus.state = 'unavailable';
             bus.why = String(err && err.message || err);
             if (onUpdate)
                 onUpdate();
         });
-        client.on('close', () => {
+        link.on('close', () => {
             if (bus.state === 'live') {
                 bus.state = 'unavailable';
                 bus.why = 'connection closed';
@@ -68,8 +82,10 @@ export function connectBus(onUpdate) {
             if (onUpdate)
                 onUpdate();
         });
-        bus.client = client;
-    }).catch(err => {
+        if (link.connected)
+            live();
+    })
+        .catch((err) => {
         bus.state = 'unavailable';
         bus.why = err.message;
         if (onUpdate)
@@ -91,20 +107,13 @@ export function publishMark(nextMarkEpochMs, computedAtMs, onUpdate) {
         silenceSeconds: getSilenceSeconds(),
         computedAt: computedAtMs,
         measured: ref.offsetMs !== null,
-        source: MARK_SOURCE
-    }), { retain: true, qos: 0 }, (err) => {
-        if (err) {
-            bus.state = 'unavailable';
-            bus.why = String(err.message || err);
-            if (onUpdate)
-                onUpdate();
-        }
-        else {
-            bus.published += 1;
-            if (onUpdate)
-                onUpdate();
-        }
-    });
+        source: MARK_SOURCE,
+        schemaVersion: MARK_SCHEMA_VERSION,
+        instance: MARK_INSTANCE
+    }), { retain: true, qos: 0 });
+    bus.published += 1;
+    if (onUpdate)
+        onUpdate();
 }
 export function clearMark(onUpdate) {
     if (!bus.client || bus.state !== 'live')
