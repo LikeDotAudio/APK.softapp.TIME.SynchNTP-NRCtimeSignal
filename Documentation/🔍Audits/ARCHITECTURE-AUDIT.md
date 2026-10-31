@@ -20,7 +20,7 @@ The NRC time signal generated in the browser, with an NTP-style offset against t
 |---|---|---|
 | Coupling & Cohesion | 3 | Talks only over HTTP and the shell's bus helper; builds with its own pinned devDependency. |
 | Boundary Integrity | 3 | Bus behind `mqttBus.ts` on `APKBus`; `/api/time` behind `timeApi.ts` with a versioned parser; the mark is a contract-validated DTO. |
-| Duplication Control | 2 | One `/api/time` client (TIME.nrc imports it) and the shared bus helper; the topic is still a literal at run time (pinned to `Topics.timeMark()` by test). |
+| Duplication Control | 3 | One `/api/time` client (TIME.nrc imports it), the shared bus helper, and the topic minted by the contracts builder. |
 | Testing & Contracts | 3 | The mark is validated with the real `TimeMarkSchema`; `/api/time` is parsed from the real `server_time()`; `npm run check` holds `dist/` to `src/`. |
 | Change management | 3 | Mark carries `schemaVersion` + `instance`; `/api/time` replies are versioned (absent = 1, unknown refused). |
 Score key: 3 meets the standard · 2 minor gaps · 1 significant gaps · 0 absent / violated.

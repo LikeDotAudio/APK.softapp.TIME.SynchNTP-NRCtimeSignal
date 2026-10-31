@@ -30,7 +30,8 @@ fabrication"); this page names what this app keeps.
    the built module. A reply with an unknown `v` is refused by name (`ref.failed`), never
    half-read. `api-time.test.js` parses the real `server_time()`.
 9. **The mark is held to the contract, not to a restatement of it.** `signal-laws.test.js`
-   validates it with `TimeMarkSchema` from root contracts and the topic with `Topics.timeMark()`.
+   validates it with `TimeMarkSchema` from root contracts; the topic is minted at run time by
+   `Topics.timeMark()` from the vendored contracts browser bundle (`vendor/apk-contracts/`).
 7. **Provenance names the folder.** `source` is `MARK_SOURCE`
    (`src/mqttBus.ts:9`), this softapp's served path; the test checks it against the folder name.
 
@@ -41,5 +42,3 @@ fabrication"); this page names what this app keeps.
 - **The offset is only as good as the host.** `/api/time` answers from the host clock
   (`server_time`, `PODS/POD.THIN/WEB.OsApi/SRC/server.py:524`); NRC traceability is upstream of
   this page, and `factSync` shows whether the host says it is NTP-disciplined.
-- **The topic is still a literal at run time.** `MARK_TOPIC` equals `Topics.timeMark()` (asserted
-  by the test), but the page does not load the contracts browser bundle to mint it.

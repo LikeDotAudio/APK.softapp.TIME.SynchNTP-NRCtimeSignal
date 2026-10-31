@@ -23,6 +23,7 @@ A standalone Git repository, mounted as a submodule at `PODS/POD.THIN/Softapps/T
 | `src/referenceSync.ts` | `ref` (offset, delay, sync, source, resolution, `failed` reason) and `synchronise()`: best of 5, re-synced (3 samples) every 60 s. TIME.nrc imports this built module |
 | `src/mqttBus.ts` | Publishes the next mark, retained, on `APK.audio/Time/Mark` through the shell's bus helper `/FrontEnd/shared/apk-bus.js` (`APKBus.connect`: broker discovery, the one vendored mqtt.js, credentials) |
 | `src/app.ts` | UI wiring: Play the minute now, Arm for the hour, Arm every minute, Stop, silence choice, level |
+| `vendor/apk-contracts/apk-contracts.mjs` | The contracts browser bundle (vendored by root `.apk.scripts/vendor_contract_web.py`, held by the `webtokens` lane); `Topics.timeMark()` mints the mark's topic |
 | `dist/*.js` | The compiled ES modules the page loads (`<script type="module">`) — committed; rebuild after any `src/` edit |
 | `signal-laws.test.js` | Node test that imports the `dist/` modules the page loads, against a stub `AudioContext`; validates the published mark with the real `TimeMarkSchema` and the topic against `Topics.timeMark()` |
 | `api-time.test.js` | The `/api/time` contract: parser rules, and the real WEB.OsApi `server_time()` answer parsed by the page's own parser (`API_TIME_URL=` also asks a live node) |

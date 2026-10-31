@@ -1,8 +1,16 @@
 import { ref } from './referenceSync.js';
 import { getSilenceSeconds } from './signalConfig.js';
-/* `Topics.timeMark()` in root contracts mints this; signal-laws.test.js asserts
-   the two are equal, so the literal cannot drift from the contract unseen. */
-export const MARK_TOPIC = 'APK.audio/Time/Mark';
+/* Minted by the contracts topic builder, `Topics.timeMark()`, from the zod-free
+   browser bundle vendored at vendor/apk-contracts/apk-contracts.mjs (copied by
+   root `.apk.scripts/vendor_contract_web.py`; the root `webtokens` lane fails
+   if it drifts from contracts/generated/web). A relative static import, so the
+   page needs no /APK:OS/ (it also runs from apk.audio and from disk) and no
+   top-level await (which would land app.ts's DOMContentLoaded listener late).
+   The bundle ships no .d.ts and the vendor folder may hold only its own files,
+   hence the one ts-ignore: the value is checked by signal-laws.test.js. */
+// @ts-ignore — untyped vendored ESM (see above)
+import { Topics } from '../vendor/apk-contracts/apk-contracts.mjs';
+export const MARK_TOPIC = Topics.timeMark();
 /* The shell's one softapp bus helper (WEB.Frontend-Assets
    SRC/FrontEnd/shared/apk-bus.js): broker URL discovery (the OS shell's own
    session when framed, `oa_bus_url`, same-origin /mqtt), the one vendored
