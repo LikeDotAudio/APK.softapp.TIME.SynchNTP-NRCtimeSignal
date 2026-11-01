@@ -44,3 +44,6 @@ Part of the APK:OS shell (the "Time Signal" tile, Utilities · 01 Source); its r
 
 - **WS-05 Broker from the shell, not ws://host:9001** — delivered above (shared bus helper `APKBus.connect`: `oa_bus_url`, shell session, same-origin `/mqtt`; the one vendored mqtt.js).
 - **WS-06 Topic and schema from the contract** — delivered above (`MARK_TOPIC = Topics.timeMark()` from the vendored bundle, test asserts equality with `@apkaudio/contracts` and runs `TimeMarkSchema`). Vendored `apk-contracts.mjs` refreshed to the current contracts build.
+
+## Releases
+- **Released `2.0.0`, tag `v2.0.0`** (2026-11-01, ROAD-3452, the owner's V2) — no SDK pin; every manifest says 2.0.0; GitHub release `v2.0.0`.
