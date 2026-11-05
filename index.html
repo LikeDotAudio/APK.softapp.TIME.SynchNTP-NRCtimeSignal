@@ -349,7 +349,8 @@
     </div>
 
     <h2>📏 The reference</h2>
-    <table class="facts">
+    <div class="apk-table-host" data-apk-table-host="time-signal-reference" data-apk-opts='{"id":"time-signal-reference","className":"facts","sortable":false}'>
+        <template data-apk-part="body">
         <tr><th>Time source</th><td id="factSource">—</td></tr>
         <tr><th>Host discipline</th><td id="factSync">—</td></tr>
         <tr><th>Offset applied</th><td id="factOffset">—</td></tr>
@@ -357,7 +358,8 @@
         <tr><th>Output latency</th><td id="factLatency">—</td></tr>
         <tr><th>Edge placement</th><td id="factPlacement">—</td></tr>
         <tr><th>The mark, published</th><td id="factBus">—</td></tr>
-    </table>
+        </template>
+    </div>
 
     <h2>❓ Why the dash and not the pips</h2>
     <p class="lede">
@@ -385,6 +387,10 @@
     retransmission of NRC's signal and carries none of its authority.
 </footer>
 
+<!-- THE ONE TABLE (FrontEnd/shared/apk-table.*, vendored; check.sh webshared). Here, after
+     the facts host and before the module that writes the facts, so the host is a
+     table (its cells keep their ids) by the time anything looks it up. -->
+<script src="./vendor/apk-table/apk-table.js"></script>
 <script type="module" src="./dist/app.js"></script>
 
 </body>

@@ -6,7 +6,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "check:dist": "tsc -p tsconfig.json && git diff --exit-code -- dist/",
-    "test": "node signal-laws.test.js && node api-time.test.js",
+    "test": "node signal-laws.test.js && node api-time.test.js && node --test tests/*.test.js",
     "check": "npm run check:dist && npm test"
   },
   "devDependencies": {
