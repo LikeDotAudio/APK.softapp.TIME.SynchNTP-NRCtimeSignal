@@ -346,6 +346,8 @@
             <strong id="statusLine">Idle.</strong>
             <span class="why" id="statusWhy">Nothing is scheduled. Playing needs a click first — a browser will not let a page that has not been touched make a sound.</span>
         </div>
+        <!-- What to do when the time source or the audio failed (APKSoftapp.showProblem). -->
+        <div id="problem"></div>
     </div>
 
     <h2>📏 The reference</h2>
@@ -390,6 +392,8 @@
 <!-- THE ONE TABLE (FrontEnd/shared/apk-table.*, vendored; check.sh webshared). Here, after
      the facts host and before the module that writes the facts, so the host is a
      table (its cells keep their ids) by the time anything looks it up. -->
+<script src="./vendor/apk-contracts/apk-contracts.global.js"></script>
+<script src="./vendor/apk-softapp/apk-softapp.js"></script>
 <script src="./vendor/apk-table/apk-table.js"></script>
 <script type="module" src="./dist/app.js"></script>
 

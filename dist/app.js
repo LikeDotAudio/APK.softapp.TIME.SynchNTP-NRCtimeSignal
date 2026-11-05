@@ -4,6 +4,84 @@ import { getAudioContext, levelToDb } from './audioEngine.js';
 import { bus, MARK_TOPIC } from './mqttBus.js';
 import { run, LOOKAHEAD_MS, start, stopNow, untilNextHour } from './timeScheduler.js';
 const cells = [];
+/* The shared softapp client (vendor/apk-softapp), when the page loaded it. */
+function sdk() {
+    return typeof window !== 'undefined' ? window.APKSoftapp || null : null;
+}
+/* The time source did not answer: say what to do, once per distinct reason;
+   a later answer clears it. */
+let shownFailure = null;
+function sayReferenceProblem() {
+    const slot = document.getElementById('problem');
+    const S = sdk();
+    if (!slot)
+        return;
+    if (!ref.failed) {
+        if (shownFailure)
+            slot.textContent = '';
+        shownFailure = null;
+        return;
+    }
+    if (!S || ref.failed === shownFailure)
+        return;
+    shownFailure = ref.failed;
+    S.showProblem('fetch_failed', {
+        into: slot,
+        subject: '/api/time',
+        detail: ref.failed + ' — the signal plays on this browser\u2019s own clock, uncorrected',
+        fix: ['Open /api/time in a new tab: it should answer JSON with the host\u2019s time.',
+            'Opened as a file or from a site with no WEB.OsApi behind it? Open it through the bench (:8080) instead.'],
+        onRetry: () => { shownFailure = null; synchronise(5, renderReference); }, // close() ran onClose first
+        onClose: () => { shownFailure = ref.failed; }
+    });
+}
+function renderReference() {
+    renderFacts();
+    sayReferenceProblem();
+}
+/* Play / arm: the first audio of the page. A browser with no Web Audio, or one
+   that refuses it, says so instead of leaving a dead button. */
+function safeStart(mode) {
+    try {
+        start(mode, callbacks);
+    }
+    catch (err) {
+        const S = sdk();
+        const noAudio = !(window.AudioContext || window.webkitAudioContext);
+        if (!S)
+            throw err;
+        S.showProblem(noAudio ? 'unsupported_browser' : err, {
+            into: document.getElementById('problem') || undefined,
+            subject: 'audio output',
+            detail: noAudio ? 'this browser has no Web Audio (AudioContext)' : undefined,
+            fix: noAudio ? [] : ['Check this tab is not muted and an output device is selected, then press Play again.'],
+            onRetry: () => safeStart(mode)
+        });
+    }
+}
+function describeApp() {
+    sdk()?.describe({
+        name: 'NRC time signal',
+        does: 'Plays the NRC-form minute (800 Hz pips, silence, the long dash on the mark) on this host\u2019s official time, and publishes the next mark on the bus.',
+        inputs: [
+            { name: 'Host clock', from: 'GET /api/time on this host (WEB.OsApi), a burst every minute, quickest kept', kind: 'http' },
+            { name: 'This browser\u2019s clock', from: 'Date.now(), corrected by the measured offset' }
+        ],
+        outputs: [
+            { name: 'The signal', to: 'this browser\u2019s audio output (Web Audio, scheduled ahead on the audio clock)', kind: 'audio' },
+            { name: 'The next mark', to: 'the shell\u2019s MQTT broker, retained (cleared on Stop)', kind: 'bus', topic: MARK_TOPIC }
+        ],
+        controls: [
+            { name: '\u25B6 Play the minute now', how: 'click: one full minute from the next second' },
+            { name: '\u23F0 Arm for the hour', how: 'click: the minute before each hour sounds in full; click again to disarm' },
+            { name: 'Arm every minute', how: 'click: every minute; click again to disarm' },
+            { name: '\u25A0 Stop', how: 'click: fades out and clears the retained mark' },
+            { name: 'Silence before the mark', how: 'pick 10 s (as announced) or the 2011 length; a running signal restarts' },
+            { name: 'Level', how: 'slider, \u221240 dBFS to 0 dBFS' }
+        ],
+        problems: ['fetch_failed', 'timeout', 'bad_json', 'unsupported_browser', 'permission_denied', 'publish_failed']
+    });
+}
 function getLevel() {
     const el = document.getElementById('level');
     return el ? Number(el.value) : 55;
@@ -167,6 +245,7 @@ function paintLevel() {
 }
 // Initialize Application UI
 document.addEventListener('DOMContentLoaded', () => {
+    describeApp();
     const minuteHost = document.getElementById('minute');
     if (minuteHost) {
         minuteHost.innerHTML = '';
@@ -180,13 +259,13 @@ document.addEventListener('DOMContentLoaded', () => {
     paintMinuteMap();
     const playBtn = document.getElementById('play');
     if (playBtn)
-        playBtn.onclick = () => start('once', callbacks);
+        playBtn.onclick = () => safeStart('once');
     const armHourBtn = document.getElementById('armHour');
     if (armHourBtn)
-        armHourBtn.onclick = () => (run.mode === 'hour' ? stopNow(callbacks) : start('hour', callbacks));
+        armHourBtn.onclick = () => (run.mode === 'hour' ? stopNow(callbacks) : safeStart('hour'));
     const armMinuteBtn = document.getElementById('armMinute');
     if (armMinuteBtn)
-        armMinuteBtn.onclick = () => (run.mode === 'minute' ? stopNow(callbacks) : start('minute', callbacks));
+        armMinuteBtn.onclick = () => (run.mode === 'minute' ? stopNow(callbacks) : safeStart('minute'));
     const stopBtn = document.getElementById('stop');
     if (stopBtn)
         stopBtn.onclick = () => stopNow(callbacks);
@@ -225,10 +304,10 @@ document.addEventListener('DOMContentLoaded', () => {
             renderStatus();
         requestAnimationFrame(tick);
     })();
-    synchronise(5, renderFacts);
-    setInterval(() => synchronise(3, renderFacts), 60000);
+    synchronise(5, renderReference);
+    setInterval(() => synchronise(3, renderReference), 60000);
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden)
-            synchronise(5, renderFacts);
+            synchronise(5, renderReference);
     });
 });

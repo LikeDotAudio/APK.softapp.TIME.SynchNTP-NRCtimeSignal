@@ -189,6 +189,13 @@ for (const silence of page.SILENCE_CHOICES) {
    pass is driven with the clocks stopped so its output is exactly reproducible,
    and the bursts are read off the stub graph. */
 {
+    /* THE WALL CLOCK IS PINNED TOO (ROAD-3523). The pass schedules from the real
+       time, and the last `silence` seconds of every minute are silent by rule — so
+       a run that happened to land at :50–:59 placed no burst at all and failed one
+       run in six. Second 5 of a minute is audible on every rule above. */
+    const realNow = Date.now;
+    const minute = Math.floor(realNow() / 60000) * 60000;
+    Date.now = () => minute + 5000;
     setSilence(10);
     audio.initAudio(55);
     placed.length = 0;
@@ -215,6 +222,7 @@ for (const silence of page.SILENCE_CHOICES) {
        bursts.every(b => b.osc.frequency.value === 800));
     ok('a burst is stopped after it ends — the graph does not grow forever',
        bursts.every(b => b.osc._stop > b.osc._start));
+    Date.now = realNow;
 }
 
 /* ---------------- THE RAMP IS 5 ms AT BOTH ENDS ------------------------
