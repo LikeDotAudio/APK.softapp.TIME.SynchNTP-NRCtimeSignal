@@ -45,5 +45,14 @@ Part of the APK:OS shell (the "Time Signal" tile, Utilities · 01 Source); its r
 - **WS-05 Broker from the shell, not ws://host:9001** — delivered above (shared bus helper `APKBus.connect`: `oa_bus_url`, shell session, same-origin `/mqtt`; the one vendored mqtt.js).
 - **WS-06 Topic and schema from the contract** — delivered above (`MARK_TOPIC = Topics.timeMark()` from the vendored bundle, test asserts equality with `@apkaudio/contracts` and runs `TimeMarkSchema`). Vendored `apk-contracts.mjs` refreshed to the current contracts build.
 
+## Delivered 2026-11-11 – 2026-11-12
+
+From this repository's own commits (the commit message is the record):
+
+- vendor: apk-contracts web bundle refreshed from contracts/generated/web (report.ts: LogLine + ProblemRecord, System/Problems family) (`f6446eb`)
+- vendor/apk-softapp: re-vendored — every problem card is reported through the SDK (ROAD-3695 step 2) (`a29a745`)
+- vendor: apk-contracts web bundle refreshed from contracts/generated/web (five report codes, ROAD-3695; unit-gate, ROAD-3684) (`b8b691f`)
+- re-vendor apk-contracts web bundle: contracts 2.4.0 retires APK.audio/Tests/{suite} (ROAD-3729) (`07d0cf0`)
+
 ## Releases
 - **Released `2.0.0`, tag `v2.0.0`** (2026-11-01, ROAD-3452, the owner's V2) — no SDK pin; every manifest says 2.0.0; GitHub release `v2.0.0`.
