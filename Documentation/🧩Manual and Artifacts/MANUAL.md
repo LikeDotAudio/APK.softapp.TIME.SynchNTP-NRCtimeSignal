@@ -46,7 +46,7 @@ The browser permits sound only after a click. Stop also removes the mark from th
 
 - **Offset applied** is the measured difference between your clock and the host clock.
 - **Round-trip delay** is the time for one exchange with the host.
-- **Host discipline** tells whether the host says its clock is synchronised.
+- **Host discipline** tells whether the host reports a synchronised clock.
 - The app reports **Output latency**. It does not correct it.
 
 ## Troubleshooting
