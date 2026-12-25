@@ -18,7 +18,7 @@ Without `/api/time`, the app plays against the clock of your computer.
 
 ![The Time Signal page with the minute map and the reference table](../%F0%9F%93%B8Shots/time-signal.png)
 
-The picture was made with a test reply for `/api/time`. The values are not from a real host.
+The picture shows a test reply for `/api/time`. The values are not from a real host.
 
 | Area | Content |
 | --- | --- |
@@ -47,7 +47,7 @@ The browser permits sound only after a click. Stop also removes the mark from th
 - **Offset applied** is the measured difference between your clock and the host clock.
 - **Round-trip delay** is the time for one exchange with the host.
 - **Host discipline** tells whether the host says its clock is synchronised.
-- **Output latency** is reported. The app does not correct it.
+- The app reports **Output latency**. It does not correct it.
 
 ## Troubleshooting
 
